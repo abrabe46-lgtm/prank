@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Проверка безопасности</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    background:#f9f9f9; color:#202124;
+    font-family:'Roboto', -apple-system, sans-serif;
+    height:100vh; display:flex; flex-direction:column;
+    justify-content:center; align-items:center; padding:20px;
+  }
+  .recaptcha-box {
+    background:#fff; border:1px solid #d3d3d3; border-radius:3px;
+    width:304px; height:78px; display:flex; align-items:center;
+    justify-content:space-between; padding:0 12px;
+    box-shadow:0 1px 3px rgba(0,0,0,.1);
+  }
+  .left { display:flex; align-items:center; gap:12px; }
+  .checkbox {
+    width:28px; height:28px; border:2px solid #c1c1c1; border-radius:2px;
+    background:#fff; display:flex; justify-content:center; align-items:center;
+    cursor:pointer; transition:.2s;
+  }
+  .checkbox.checked { border-color:#009e55; }
+  .checkbox svg { display:none; }
+  .checkbox.checked svg { display:block; }
+  .label { font-size:14px; color:#333; user-select:none; }
+  .right { text-align:center; color:#9aa0a6; font-size:10px; }
+  .logo { width:32px; height:32px; margin:0 auto 4px; }
+  
+  .spinner {
+    width:20px; height:20px; border:2px solid #e0e0e0;
+    border-top-color:#1a73e8; border-radius:50%;
+    animation:spin .8s linear infinite; display:none;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* Эффекты после активации */
+  body.shake { animation:shake .12s infinite; background:#000; }
+  @keyframes shake {
+    0%{transform:translate(3px,2px)}
+    25%{transform:translate(-3px,-2px)}
+    50%{transform:translate(2px,-3px)}
+    75%{transform:translate(-2px,3px)}
+  }
+  .flash { position:fixed; inset:0; background:#ff0000; opacity:0; pointer-events:none; z-index:10; }
+  .flash.on { animation:flash .35s infinite; }
+  @keyframes flash { 0%,100%{opacity:0} 50%{opacity:.35} }
+  
+  .final {
+    display:none; position:fixed; inset:0; z-index:20;
+    background:#000; color:#ff2a2a;
+    flex-direction:column; justify-content:center; align-items:center;
+    padding:24px; text-align:center;
+  }
+  .final h2 { font-size:32px; margin-bottom:16px; text-shadow:0 0 20px #f00; }
+  .final p { color:#ff7777; font-size:16px; line-height:1.6; }
+</style>
+</head>
+<body>
+  <div class="flash" id="flash"></div>
+
+  <div class="recaptcha-box" id="box">
+    <div class="left">
+      <div class="checkbox" id="cb">
+        <svg width="20" height="16" viewBox="0 0 20 16" fill="none">
+          <path d="M2 8L7 13L18 2" stroke="#009e55" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="spinner" id="spin"></div>
+      <div class="label" id="label">Я не робот</div>
+    </div>
+    <div class="right">
+      <svg class="logo" viewBox="0 0 48 48" fill="none">
+        <path d="M24 4C12.95 4 4 12.95 4 24s8.95 20 20 20 20-8.95 20-20S35.05 4 24 4z" fill="#4285F4"/>
+        <path d="M24 4v20h20c0-11.05-8.95-20-20-20z" fill="#34A853"/>
+        <path d="M24 24h20c0 11.05-8.95 20-20 20V24z" fill="#FBBC05"/>
+        <path d="M4 24c0 11.05 8.95 20 20 20V24H4z" fill="#EA4335"/>
+      </svg>
+      reCAPTCHA
+    </div>
+  </div>
+
+  <div class="final" id="final">
+    <h2>😂 ЭТО ШУТКА</h2>
+    <p>Проверка пройдена.<br>Громкость поставь сам 😉</p>
+  </div>
+
+<script>
+  let ctx = null, osc = null, gain = null, lfo = null;
+
+  function startSiren() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+
+    gain = ctx.createGain();
+    gain.gain.value = 1.0;
+    gain.connect(ctx.destination);
+
+    // Основная сирена
+    osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.value = 900;
+    osc.connect(gain);
+    osc.start();
+
+    let up = true;
+    lfo = setInterval(() => {
+      osc.frequency.linearRampToValueAtTime(up ? 1500 : 600, ctx.currentTime + 0.35);
+      up = !up;
+    }, 380);
+
+    // Вторая гармоника для режущего звука
+    const osc2 = ctx.createOscillator();
+    osc2.type = "square";
+    osc2.frequency.value = 1800;
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.25;
+    osc2.connect(g2);
+    g2.connect(gain);
+    osc2.start();
+  }
+
+  function vibrateLoop() {
+    if (navigator.vibrate) {
+      setInterval(() => navigator.vibrate([600, 150, 600]), 1100);
+    }
+  }
+
+  document.getElementById("cb").addEventListener("click", function () {
+    const cb = this;
+    const spin = document.getElementById("spin");
+    const label = document.getElementById("label");
+    const box = document.getElementById("box");
+
+    // Показываем спиннер
+    cb.style.display = "none";
+    spin.style.display = "block";
+    label.textContent = "Проверка...";
+
+    setTimeout(() => {
+      // Проверка пройдена
+      spin.style.display = "none";
+      cb.style.display = "flex";
+      cb.classList.add("checked");
+      label.textContent = "Готово";
+      box.style.borderColor = "#009e55";
+      box.style.background = "#f0fff4";
+
+      // ЗАПУСК СИРЕНЫ
+      try { startSiren(); } catch(e) {}
+
+      // Тряска, мигание, вибрация
+      setTimeout(() => {
+        document.body.classList.add("shake");
+        document.getElementById("flash").classList.add("on");
+        vibrateLoop();
+
+        // Показываем финальную надпись через 3 секунды
+        setTimeout(() => {
+          document.getElementById("final").style.display = "flex";
+        }, 3000);
+      }, 400);
+
+    }, 1800); // Задержка "проверки"
+  });
+</script>
+</body>
+</html>
